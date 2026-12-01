@@ -55,6 +55,10 @@ public class NotificationRequest {
         @JsonProperty(value = "id")
         private String notificationId;
 
+        @Schema(description = "공식 공지 아이디. 공식 공지가 아니면 null", example = "4242", nullable = true)
+        @JsonProperty(value = "noticeId")
+        private Long noticeId;
+
         public Notification toEntity(RegisterNotificationRequest request, Long userId) {
             return Notification.builder()
                     .userId(userId)
@@ -65,6 +69,7 @@ public class NotificationRequest {
                     .deepLink(request.deepLink)
                     .webLink(request.webLink)
                     .notificationId(request.notificationId)
+                    .noticeId(request.noticeId)
                     .isRead(false)
                     .build();
         }

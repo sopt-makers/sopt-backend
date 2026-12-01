@@ -36,6 +36,9 @@ public class NotificationResponse {
         @Schema(description = "알림 생성 일시", example = "2023-03-29T18:39:42.106369")
         private LocalDateTime createdAt;
 
+        @Schema(description = "공식 공지 아이디. 공식 공지가 아니면 null", example = "4242", nullable = true)
+        private Long noticeId;
+
         public static NotificationSimple of(Notification notification){
             return new NotificationSimple(
                     notification.getNotificationId()
@@ -45,6 +48,7 @@ public class NotificationResponse {
                     , notification.getCategory().name()
                     , notification.getIsRead()
                     , notification.getCreatedAt()
+                    , notification.getNoticeId()
             );
         }
     }
