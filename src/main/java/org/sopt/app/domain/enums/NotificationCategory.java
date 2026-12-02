@@ -1,5 +1,5 @@
 package org.sopt.app.domain.enums;
 
 public enum NotificationCategory {
-    NOTICE, NEWS,
+    NOTICE, NEWS, OFFICIAL_NOTICE,
 }

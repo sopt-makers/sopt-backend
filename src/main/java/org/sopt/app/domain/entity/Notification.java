@@ -46,6 +46,8 @@ public class Notification extends BaseEntity{
 
     private String webLink;
 
+    private Long noticeId;
+
     @NotNull
     @ColumnDefault("false")
     private Boolean isRead;

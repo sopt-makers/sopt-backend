@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import lombok.val;
 import org.sopt.app.application.user.UserWithdrawEvent;
 import org.sopt.app.common.exception.BadRequestException;
@@ -20,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
@@ -47,6 +49,12 @@ public class NotificationService {
 
     @Transactional
     public void registerNotification(RegisterNotificationRequest registerNotificationRequest) {
+        if (NotificationCategory.OFFICIAL_NOTICE.equals(registerNotificationRequest.getCategory())
+                && Objects.isNull(registerNotificationRequest.getNoticeId())) {
+            log.warn("공식 공지 알림에 noticeId가 없습니다. notificationId={}",
+                    registerNotificationRequest.getNotificationId());
+        }
+
         if (registerNotificationRequest.getType().equals(NotificationType.SEND_ALL)) {
             registerTo(userRepository.findAll().stream().map(User::getId).toList(), registerNotificationRequest);
             return;
