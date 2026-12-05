@@ -72,22 +72,15 @@ public class NotificationService {
     }
 
     @Transactional
-    public void updateNotificationIsRead(Long userId, String notificationId) {
-        if (Objects.isNull(notificationId)) {
-            updateAllNotificationIsRead(userId);
-        } else {
-            updateSingleNotificationIsRead(userId, notificationId);
-        }
-    }
-
-    private void updateSingleNotificationIsRead(Long userId, String notificationId) {
+    public void updateSingleNotificationIsRead(Long userId, String notificationId) {
         val notification = notificationRepository.findByNotificationIdAndUserId(notificationId, userId)
                 .orElseThrow(() -> new BadRequestException(ErrorCode.NOTIFICATION_NOT_FOUND));
         notification.updateIsRead();
         notificationRepository.save(notification);
     }
 
-    private void updateAllNotificationIsRead(Long userId) {
+    @Transactional
+    public void updateAllNotificationIsRead(Long userId) {
         val notificationList = notificationRepository.findAllByUserId(userId);
         val readNotificationList = notificationList.stream().peek(Notification::updateIsRead).toList();
         notificationRepository.saveAll(readNotificationList);

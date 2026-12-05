@@ -75,20 +75,30 @@ public class NotificationController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "알림 읽음 여부 변경")
+    @Operation(summary = "알림 단건 읽음 처리")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "success"),
             @ApiResponse(responseCode = "500", description = "server error", content = @Content)
     })
-    @PatchMapping(value = {
-            "/read/{notificationId}", "/read",
-            "/{notificationId}", ""
-    })
+    @PatchMapping(value = {"/read/{notificationId}", "/{notificationId}"})
     public ResponseEntity<Object> updateNotificationIsRead(
             @AuthenticationPrincipal Long userId,
-            @PathVariable(name = "notificationId", required = false) String notificationId
+            @PathVariable(name = "notificationId") String notificationId
     ) {
-        notificationService.updateNotificationIsRead(userId, notificationId);
+        notificationService.updateSingleNotificationIsRead(userId, notificationId);
+        return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary = "알림 일괄 읽음 처리")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "success"),
+            @ApiResponse(responseCode = "500", description = "server error", content = @Content)
+    })
+    @PatchMapping(value = {"/read", ""})
+    public ResponseEntity<Object> updateAllNotificationIsRead(
+            @AuthenticationPrincipal Long userId
+    ) {
+        notificationService.updateAllNotificationIsRead(userId);
         return ResponseEntity.ok().build();
     }
 }
