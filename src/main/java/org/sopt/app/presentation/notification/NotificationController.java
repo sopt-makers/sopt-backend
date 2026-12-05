@@ -89,16 +89,23 @@ public class NotificationController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "알림 일괄 읽음 처리")
+    @Operation(
+            summary = "알림 일괄 읽음 처리",
+            description = "category를 주면 그 카테고리만, 주지 않으면 공식 공지(OFFICIAL_NOTICE)를 뺀 전부를 읽음 처리합니다. "
+                    + "category는 category=NOTICE&category=NEWS 또는 category=NOTICE,NEWS로 여러 개 보낼 수 있습니다. "
+                    + "공식 공지는 일괄 읽음 처리할 수 없어 category에 OFFICIAL_NOTICE가 있으면 400을 응답합니다."
+    )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "success"),
+            @ApiResponse(responseCode = "400", description = "category에 OFFICIAL_NOTICE가 있음", content = @Content),
             @ApiResponse(responseCode = "500", description = "server error", content = @Content)
     })
     @PatchMapping(value = {"/read", ""})
     public ResponseEntity<Object> updateAllNotificationIsRead(
-            @AuthenticationPrincipal Long userId
+            @AuthenticationPrincipal Long userId,
+            @RequestParam(name = "category", required = false) List<NotificationCategory> categories
     ) {
-        notificationService.updateAllNotificationIsRead(userId);
+        notificationService.updateAllNotificationIsRead(userId, categories);
         return ResponseEntity.ok().build();
     }
 }
