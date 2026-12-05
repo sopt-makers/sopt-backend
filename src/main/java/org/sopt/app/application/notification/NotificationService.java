@@ -1,5 +1,7 @@
 package org.sopt.app.application.notification;
 
+import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 
@@ -72,25 +74,28 @@ public class NotificationService {
     }
 
     @Transactional
-    public void updateNotificationIsRead(Long userId, String notificationId) {
-        if (Objects.isNull(notificationId)) {
-            updateAllNotificationIsRead(userId);
-        } else {
-            updateSingleNotificationIsRead(userId, notificationId);
-        }
-    }
-
-    private void updateSingleNotificationIsRead(Long userId, String notificationId) {
+    public void updateSingleNotificationIsRead(Long userId, String notificationId) {
         val notification = notificationRepository.findByNotificationIdAndUserId(notificationId, userId)
                 .orElseThrow(() -> new BadRequestException(ErrorCode.NOTIFICATION_NOT_FOUND));
         notification.updateIsRead();
         notificationRepository.save(notification);
     }
 
-    private void updateAllNotificationIsRead(Long userId) {
-        val notificationList = notificationRepository.findAllByUserId(userId);
+    @Transactional
+    public void updateAllNotificationIsRead(Long userId, List<NotificationCategory> categories) {
+        val notificationList = notificationRepository.findAllByUserIdAndCategoryIn(userId, readAllTargets(categories));
         val readNotificationList = notificationList.stream().peek(Notification::updateIsRead).toList();
         notificationRepository.saveAll(readNotificationList);
+    }
+
+    private Collection<NotificationCategory> readAllTargets(List<NotificationCategory> categories) {
+        if (Objects.isNull(categories) || categories.isEmpty()) {
+            return EnumSet.complementOf(EnumSet.of(NotificationCategory.OFFICIAL_NOTICE));
+        }
+        if (categories.contains(NotificationCategory.OFFICIAL_NOTICE)) {
+            throw new BadRequestException(ErrorCode.INVALID_PARAMETER);
+        }
+        return categories;
     }
 
     @Transactional(readOnly = true)
