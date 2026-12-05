@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -177,6 +178,73 @@ class NotificationControllerTest {
                 assertThat(request.getCategory()).isEqualTo(NotificationCategory.OFFICIAL_NOTICE);
                 assertThat(request.getNoticeId()).isEqualTo(4242L);
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("알림 일괄 읽음 처리")
+    class UpdateAllNotificationIsRead {
+
+        @Test
+        @DisplayName("SUCCESS_카테고리 없이 부르면 카테고리 null로 일괄 읽음 처리를 맡긴다")
+        void passesNullWithoutCategory() throws Exception {
+            // when
+            mockMvc.perform(patch("/api/v2/notification/read"))
+                    .andExpect(status().isOk());
+
+            // then
+            verify(notificationService).updateAllNotificationIsRead(USER_ID, null);
+        }
+
+        @Test
+        @DisplayName("SUCCESS_빈 경로로 불러도 일괄 읽음 처리를 맡긴다")
+        void routesEmptyPathToReadAll() throws Exception {
+            // when
+            mockMvc.perform(patch("/api/v2/notification"))
+                    .andExpect(status().isOk());
+
+            // then
+            verify(notificationService).updateAllNotificationIsRead(USER_ID, null);
+        }
+
+        @Test
+        @DisplayName("SUCCESS_카테고리를 쉼표로 이어 보내면 카테고리 목록으로 받는다")
+        void bindsCommaSeparatedCategories() throws Exception {
+            // when
+            mockMvc.perform(patch("/api/v2/notification/read").param("category", "NOTICE,NEWS"))
+                    .andExpect(status().isOk());
+
+            // then
+            verify(notificationService).updateAllNotificationIsRead(
+                    USER_ID, List.of(NotificationCategory.NOTICE, NotificationCategory.NEWS));
+        }
+
+        @Test
+        @DisplayName("SUCCESS_카테고리를 여러 번 보내면 카테고리 목록으로 받는다")
+        void bindsRepeatedCategories() throws Exception {
+            // when
+            mockMvc.perform(patch("/api/v2/notification/read").param("category", "NOTICE", "NEWS"))
+                    .andExpect(status().isOk());
+
+            // then
+            verify(notificationService).updateAllNotificationIsRead(
+                    USER_ID, List.of(NotificationCategory.NOTICE, NotificationCategory.NEWS));
+        }
+    }
+
+    @Nested
+    @DisplayName("알림 단건 읽음 처리")
+    class UpdateSingleNotificationIsRead {
+
+        @Test
+        @DisplayName("SUCCESS_category를 붙여도 보지 않고 단건 읽음 처리를 맡긴다")
+        void ignoresCategory() throws Exception {
+            // when
+            mockMvc.perform(patch("/api/v2/notification/read/notification-7001").param("category", "ABC"))
+                    .andExpect(status().isOk());
+
+            // then
+            verify(notificationService).updateSingleNotificationIsRead(USER_ID, "notification-7001");
         }
     }
 }
