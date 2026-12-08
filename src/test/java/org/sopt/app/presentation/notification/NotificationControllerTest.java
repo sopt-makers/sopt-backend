@@ -22,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.sopt.app.application.notification.NotificationService;
+import org.sopt.app.application.notification.OfficialNoticeWebhookPolicy;
 import org.sopt.app.domain.entity.Notification;
 import org.sopt.app.domain.enums.NotificationCategory;
 import org.sopt.app.domain.enums.NotificationType;
@@ -42,6 +43,9 @@ class NotificationControllerTest {
 
     @Mock
     private NotificationService notificationService;
+
+    @Mock
+    private OfficialNoticeWebhookPolicy officialNoticeWebhookPolicy;
 
     @InjectMocks
     private NotificationController notificationController;
