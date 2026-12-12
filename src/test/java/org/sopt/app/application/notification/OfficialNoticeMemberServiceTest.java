@@ -9,9 +9,9 @@ import static org.sopt.app.domain.enums.NotificationCategory.OFFICIAL_NOTICE;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.sopt.app.application.notification.OfficialNoticeMemberService.Member;
@@ -34,20 +34,32 @@ class OfficialNoticeMemberServiceTest {
     private OfficialNoticeMemberRepository officialNoticeMemberRepository;
 
     @Mock
-    private OfficialNoticeWebhookPolicy webhookPolicy;
-
-    @Mock
     private OperationOfficialNoticeClient operationOfficialNoticeClient;
 
     @Mock
     private PlatformService platformService;
 
-    @InjectMocks
     private OfficialNoticeMemberService officialNoticeMemberService;
+
+    @BeforeEach
+    void setUp() {
+        officialNoticeMemberService = new OfficialNoticeMemberService(
+                officialNoticeMemberRepository, operationOfficialNoticeClient, platformService,
+                TRUSTED_SINCE.toString());
+    }
+
+    @Test
+    void deniesLookupWhenTrustedIngressIsNotConfigured() {
+        var disabledService = new OfficialNoticeMemberService(
+                officialNoticeMemberRepository, operationOfficialNoticeClient, platformService, "");
+
+        assertThatThrownBy(() -> disabledService.getMembers(1L, NOTICE_ID, AUTHORIZATION))
+                .isInstanceOf(NotFoundException.class);
+        verifyNoInteractions(officialNoticeMemberRepository, operationOfficialNoticeClient, platformService);
+    }
 
     @Test
     void ordersMembersWithinTheirTabAndKeepsRecipientsWithoutProfile() {
-        when(webhookPolicy.requireTrustedSince()).thenReturn(TRUSTED_SINCE);
         when(officialNoticeMemberRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L, TRUSTED_SINCE))
                 .thenReturn(List.of(status(2, 0), status(3, 0), status(1, 0), status(4, 2), status(5, 1),
                         status(6, 0), status(7, 0)));
@@ -65,7 +77,6 @@ class OfficialNoticeMemberServiceTest {
 
     @Test
     void rejectsUsersWithNoReceiptBeforeLookingUpProfiles() {
-        when(webhookPolicy.requireTrustedSince()).thenReturn(TRUSTED_SINCE);
         when(officialNoticeMemberRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L, TRUSTED_SINCE))
                 .thenReturn(List.of());
 
@@ -77,7 +88,6 @@ class OfficialNoticeMemberServiceTest {
 
     @Test
     void rejectsDeletedNoticesEvenWhenReceiptsRemain() {
-        when(webhookPolicy.requireTrustedSince()).thenReturn(TRUSTED_SINCE);
         when(officialNoticeMemberRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L, TRUSTED_SINCE))
                 .thenReturn(List.of(status(1, 1)));
         doThrow(new NotFoundException(ErrorCode.NOTIFICATION_NOT_FOUND))

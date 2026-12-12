@@ -9,7 +9,6 @@ import jakarta.validation.Valid;
 import java.util.Objects;
 import lombok.*;
 import org.sopt.app.application.notification.NotificationService;
-import org.sopt.app.application.notification.OfficialNoticeWebhookPolicy;
 import org.sopt.app.domain.entity.User;
 import org.sopt.app.domain.enums.NotificationCategory;
 import org.sopt.app.presentation.notification.NotificationResponse.NotificationSimple;
@@ -27,7 +26,6 @@ import org.springframework.web.bind.annotation.*;
 public class NotificationController {
 
     private final NotificationService notificationService;
-    private final OfficialNoticeWebhookPolicy officialNoticeWebhookPolicy;
 
     @Operation(summary = "알림 목록 조회")
     @ApiResponses({
@@ -71,10 +69,8 @@ public class NotificationController {
     })
     @PostMapping
     public ResponseEntity<Object> registerNotification(
-            @RequestHeader(name = OfficialNoticeWebhookPolicy.API_KEY_HEADER, required = false) String apiKey,
             @Valid @RequestBody NotificationRequest.RegisterNotificationRequest registerNotificationRequest
     ) {
-        officialNoticeWebhookPolicy.verify(registerNotificationRequest.getCategory(), apiKey);
         notificationService.registerNotification(registerNotificationRequest);
         return ResponseEntity.ok().build();
     }
