@@ -1,14 +1,19 @@
 package org.sopt.app.application.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import java.util.Collection;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +26,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
+import org.sopt.app.common.exception.BadRequestException;
+import org.sopt.app.common.response.ErrorCode;
 import org.sopt.app.domain.entity.Notification;
 import org.sopt.app.domain.entity.User;
 import org.sopt.app.domain.enums.NotificationCategory;
@@ -181,6 +188,78 @@ class NotificationServiceTest {
                         .asString()
                         .contains(WARN_MESSAGE, "notificationId=notification-7001");
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("알림 일괄 읽음 처리")
+    class UpdateAllNotificationIsRead {
+
+        private static final Long USER_ID = 1001L;
+
+        private Notification unread(NotificationCategory category) {
+            return Notification.builder()
+                    .userId(USER_ID)
+                    .notificationId("notification-" + category)
+                    .title("제목")
+                    .type(NotificationType.SEND)
+                    .category(category)
+                    .isRead(false)
+                    .build();
+        }
+
+        @SuppressWarnings("unchecked")
+        private Collection<NotificationCategory> queriedCategories() {
+            ArgumentCaptor<Collection<NotificationCategory>> captor = ArgumentCaptor.forClass(Collection.class);
+            verify(notificationRepository).findAllByUserIdAndCategoryIn(eq(USER_ID), captor.capture());
+            return captor.getValue();
+        }
+
+        @Test
+        @DisplayName("SUCCESS_카테고리가 없으면 공식 공지를 뺀 카테고리의 알림을 읽음 처리한다")
+        void readsAllExceptOfficialNoticeWithoutCategory() {
+            // given
+            when(notificationRepository.findAllByUserIdAndCategoryIn(eq(USER_ID), any()))
+                    .thenReturn(List.of(unread(NotificationCategory.NOTICE), unread(NotificationCategory.NEWS)));
+
+            // when
+            notificationService.updateAllNotificationIsRead(USER_ID, null);
+
+            // then
+            assertThat(queriedCategories())
+                    .containsExactlyInAnyOrder(NotificationCategory.NOTICE, NotificationCategory.NEWS);
+            assertThat(savedNotifications())
+                    .extracting(Notification::getIsRead)
+                    .containsExactly(true, true);
+        }
+
+        @Test
+        @DisplayName("SUCCESS_카테고리를 주면 그 카테고리의 알림만 읽음 처리한다")
+        void readsOnlyGivenCategories() {
+            // given
+            when(notificationRepository.findAllByUserIdAndCategoryIn(eq(USER_ID), any()))
+                    .thenReturn(List.of(unread(NotificationCategory.NEWS)));
+
+            // when
+            notificationService.updateAllNotificationIsRead(USER_ID, List.of(NotificationCategory.NEWS));
+
+            // then
+            assertThat(queriedCategories()).containsExactly(NotificationCategory.NEWS);
+            assertThat(savedNotifications())
+                    .extracting(Notification::getIsRead)
+                    .containsExactly(true);
+        }
+
+        @Test
+        @DisplayName("FAIL_카테고리에 공식 공지가 있으면 INVALID_PARAMETER로 거절하고 아무것도 읽음 처리하지 않는다")
+        void rejectsOfficialNoticeCategory() {
+            // when & then
+            assertThatThrownBy(() -> notificationService.updateAllNotificationIsRead(
+                    USER_ID, List.of(NotificationCategory.NOTICE, NotificationCategory.OFFICIAL_NOTICE)))
+                    .isInstanceOf(BadRequestException.class)
+                    .satisfies(exception -> assertThat(((BadRequestException) exception).getErrorCode())
+                            .isEqualTo(ErrorCode.INVALID_PARAMETER));
+            verifyNoInteractions(notificationRepository);
         }
     }
 }
