@@ -24,7 +24,7 @@ public class NotificationResponse {
         @Schema(description = "알림 제목", example = "공지다!")
         private String title;
 
-        @Schema(description = "알림 내용", example = "공지 내용은 앱팀 최고입니다.")
+        @Schema(description = "알림 내용", example = "공지 내용은 앱팀 최고입니다.", nullable = true)
         private String content;
 
         @Schema(description = "알림 카테고리", example = "NOTICE")

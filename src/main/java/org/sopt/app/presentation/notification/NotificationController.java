@@ -98,7 +98,7 @@ public class NotificationController {
                     + "공식 공지는 일괄 읽음 처리할 수 없습니다."
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "success"),
+            @ApiResponse(responseCode = "200", description = "success. data는 항상 null"),
             @ApiResponse(responseCode = "400", description = "category에 OFFICIAL_NOTICE나 없는 값이 있음", content = @Content),
             @ApiResponse(responseCode = "500", description = "server error", content = @Content)
     })
