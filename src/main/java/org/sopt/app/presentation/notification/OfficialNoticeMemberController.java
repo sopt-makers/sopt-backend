@@ -35,16 +35,11 @@ public class OfficialNoticeMemberController {
                     + "각 목록은 본인, 한글 이름, 그 외 이름 순으로 정렬합니다."
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "공식 공지 확인 현황",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = MembersSuccess.class))),
-            @ApiResponse(responseCode = "400", description = "noticeId가 정수 형식이 아님",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = MembersFailure.class))),
-            @ApiResponse(responseCode = "401", description = "앱 토큰 누락 또는 인증 실패",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = MembersFailure.class))),
-            @ApiResponse(responseCode = "404", description = "대상이 아니거나 조회할 수 없는 공식 공지",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = MembersFailure.class))),
-            @ApiResponse(responseCode = "500", description = "외부 서버 통신 또는 응답 오류",
-                    content = @Content(mediaType = "application/json", schema = @Schema(implementation = MembersFailure.class)))
+            @ApiResponse(responseCode = "200", description = "공식 공지 확인 현황"),
+            @ApiResponse(responseCode = "400", description = "noticeId가 정수 형식이 아님", content = @Content),
+            @ApiResponse(responseCode = "401", description = "앱 토큰 누락 또는 인증 실패", content = @Content),
+            @ApiResponse(responseCode = "404", description = "대상이 아니거나 조회할 수 없는 공식 공지", content = @Content),
+            @ApiResponse(responseCode = "500", description = "외부 서버 통신 또는 응답 오류", content = @Content)
     })
     @GetMapping("/{noticeId}/members")
     public ResponseEntity<MembersResponse> getMembers(
@@ -80,22 +75,5 @@ public class OfficialNoticeMemberController {
         private static MemberResponse from(Member member) {
             return new MemberResponse(member.userId(), member.name(), member.profileImage(), member.part());
         }
-    }
-
-    // Swagger models the final JSON after UnifiedAppResponseFilter.
-    @Schema(name = "OfficialNoticeMembersSuccess")
-    record MembersSuccess(
-            @Schema(example = "true") boolean success,
-            @Schema(example = "OK") String message,
-            MembersResponse data
-    ) {
-    }
-
-    @Schema(name = "OfficialNoticeMembersFailure")
-    record MembersFailure(
-            @Schema(example = "false") boolean success,
-            @Schema(description = "실패 사유") String message,
-            @Schema(description = "오류 응답의 data는 null", nullable = true) Object data
-    ) {
     }
 }

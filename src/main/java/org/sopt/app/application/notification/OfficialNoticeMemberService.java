@@ -1,6 +1,9 @@
 package org.sopt.app.application.notification;
 
+import static org.sopt.app.domain.enums.NotificationCategory.OFFICIAL_NOTICE;
+
 import java.text.Collator;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -9,37 +12,54 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
 import org.sopt.app.application.platform.PlatformService;
 import org.sopt.app.application.platform.dto.PlatformUserInfoResponse;
 import org.sopt.app.common.exception.BadRequestException;
 import org.sopt.app.common.exception.NotFoundException;
 import org.sopt.app.common.response.ErrorCode;
-import org.sopt.app.interfaces.postgres.OfficialNoticeMemberRepository;
-import org.sopt.app.interfaces.postgres.OfficialNoticeMemberRepository.NoticeRecipientStatus;
+import org.sopt.app.interfaces.postgres.NotificationRepository;
+import org.sopt.app.interfaces.postgres.NotificationRepository.NoticeRecipientStatus;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 @Service
-@RequiredArgsConstructor
 public class OfficialNoticeMemberService {
 
-    private final OfficialNoticeMemberRepository officialNoticeMemberRepository;
+    private final NotificationRepository notificationRepository;
     private final OperationOfficialNoticeClient operationOfficialNoticeClient;
     private final PlatformService platformService;
+    private final @Nullable LocalDateTime trustedIngressSince;
+
+    public OfficialNoticeMemberService(
+            NotificationRepository notificationRepository,
+            OperationOfficialNoticeClient operationOfficialNoticeClient,
+            PlatformService platformService,
+            @Value("${internal.official-notice.trusted-ingress-since:}") String trustedIngressSince
+    ) {
+        this.notificationRepository = notificationRepository;
+        this.operationOfficialNoticeClient = operationOfficialNoticeClient;
+        this.platformService = platformService;
+        this.trustedIngressSince = trustedIngressSince.isBlank() ? null : LocalDateTime.parse(trustedIngressSince);
+    }
 
     public Members getMembers(Long userId, Long noticeId, String authorization) {
-        var recipients = officialNoticeMemberRepository.findNoticeRecipientStatuses(noticeId, userId);
+        if (trustedIngressSince == null) {
+            throw new NotFoundException(ErrorCode.NOTIFICATION_NOT_FOUND);
+        }
+        var recipients = notificationRepository.findNoticeRecipientStatuses(
+                noticeId, OFFICIAL_NOTICE, userId, trustedIngressSince);
         if (recipients.isEmpty()) {
             throw new NotFoundException(ErrorCode.NOTIFICATION_NOT_FOUND);
         }
         operationOfficialNoticeClient.requireAccessibleNotice(noticeId, authorization);
 
-        var profiles = findProfiles(recipients.stream().map(NoticeRecipientStatus::userId).toList());
+        var profiles = findProfiles(recipients.stream().map(NoticeRecipientStatus::getUserId).toList());
         List<Member> read = new ArrayList<>();
         List<Member> unread = new ArrayList<>();
         for (var recipient : recipients) {
-            var member = Member.of(recipient.userId(), profiles.get(recipient.userId()));
-            (recipient.read() ? read : unread).add(member);
+            var member = Member.of(recipient.getUserId(), profiles.get(recipient.getUserId()));
+            (recipient.getReadCount() > 0 ? read : unread).add(member);
         }
         var order = memberOrder(userId);
         read.sort(order);

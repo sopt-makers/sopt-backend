@@ -31,9 +31,9 @@ class OperationOfficialNoticeClientTest {
 
     @BeforeEach
     void setUp() {
-        var builder = RestClient.builder().baseUrl("https://operation.example");
+        var builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new OperationOfficialNoticeClient(builder.build());
+        client = new OperationOfficialNoticeClient(builder.build(), "https://operation.example/");
     }
 
     @Test
@@ -91,7 +91,7 @@ class OperationOfficialNoticeClientTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "not a URL", "http://operation.example"})
     void unavailableOperationUrlDoesNotPreventAppStartup(String operationUrl) {
-        var unconfiguredClient = new OperationOfficialNoticeClient(operationUrl, 1000, 1000);
+        var unconfiguredClient = new OperationNoticeClientConfig().operationOfficialNoticeClient(operationUrl, 1000, 1000);
 
         assertThatThrownBy(() -> unconfiguredClient.requireAccessibleNotice(42L, AUTHORIZATION))
                 .isInstanceOf(ClientException.class)

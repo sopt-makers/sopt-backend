@@ -2,48 +2,28 @@ package org.sopt.app.application.notification;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.time.Duration;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.sopt.app.common.exception.ClientException;
 import org.sopt.app.common.exception.NotFoundException;
 import org.sopt.app.common.response.ErrorCode;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.lang.Nullable;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriComponentsBuilder;
 
-@Component
+@RequiredArgsConstructor
 class OperationOfficialNoticeClient {
 
-    private final @Nullable RestClient client;
-
-    @Autowired
-    OperationOfficialNoticeClient(
-            @Value("${makers.operation.server:}") String server,
-            @Value("${external.api.timeout.connect}") int connectTimeout,
-            @Value("${external.api.timeout.read}") int readTimeout
-    ) {
-        this(buildClient(server, connectTimeout, readTimeout));
-    }
-
-    OperationOfficialNoticeClient(@Nullable RestClient client) {
-        this.client = client;
-    }
+    private final RestClient client;
+    private final String server;
 
     void requireAccessibleNotice(Long noticeId, String authorization) {
-        if (client == null) {
-            throw new ClientException(ErrorCode.RESPONSE_ERROR);
-        }
         try {
             var notice = client.get()
-                    .uri("/api/v1/app/notices/{noticeId}", noticeId)
+                    .uri(noticeUri(noticeId))
                     .header(HttpHeaders.AUTHORIZATION, authorization)
                     .retrieve()
                     .onStatus(status -> !status.isSameCodeAs(HttpStatus.OK), (request, response) -> {
@@ -72,26 +52,16 @@ class OperationOfficialNoticeClient {
     private record NoticeData(Long id) {
     }
 
-    @Nullable
-    private static RestClient buildClient(String server, int connectTimeout, int readTimeout) {
-        if (server.isBlank()) {
-            return null;
-        }
-        URI uri;
+    private URI noticeUri(Long noticeId) {
         try {
-            uri = URI.create(server);
+            URI uri = URI.create(server);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getRawUserInfo() != null) {
+                throw new ClientException(ErrorCode.RESPONSE_ERROR);
+            }
+            return UriComponentsBuilder.fromUri(uri).pathSegment("api", "v1", "app", "notices", "{noticeId}")
+                    .buildAndExpand(noticeId).toUri();
         } catch (IllegalArgumentException e) {
-            return null;
+            throw new ClientException(ErrorCode.RESPONSE_ERROR);
         }
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getRawUserInfo() != null) {
-            return null;
-        }
-        var httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofMillis(connectTimeout))
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
-        var factory = new JdkClientHttpRequestFactory(httpClient);
-        factory.setReadTimeout(Duration.ofMillis(readTimeout));
-        return RestClient.builder().baseUrl(server).requestFactory(factory).build();
     }
 }
