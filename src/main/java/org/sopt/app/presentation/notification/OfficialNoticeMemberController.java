@@ -3,15 +3,12 @@ package org.sopt.app.presentation.notification;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.sopt.app.application.notification.OfficialNoticeMemberService;
-import org.sopt.app.application.notification.OfficialNoticeMemberService.Member;
-import org.sopt.app.application.notification.OfficialNoticeMemberService.Members;
+import org.sopt.app.presentation.notification.OfficialNoticeMemberResponse.MembersResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -49,31 +46,5 @@ public class OfficialNoticeMemberController {
             @Parameter(hidden = true) @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization
     ) {
         return ResponseEntity.ok(MembersResponse.from(officialNoticeMemberService.getMembers(userId, noticeId, authorization)));
-    }
-
-    @Schema(name = "OfficialNoticeMembers")
-    public record MembersResponse(
-            @Schema(description = "읽은 멤버 수", example = "1") int readCount,
-            @Schema(description = "안 읽은 멤버 수", example = "0") int unreadCount,
-            @Schema(description = "읽은 멤버 목록. 없으면 빈 배열") List<MemberResponse> readMembers,
-            @Schema(description = "안 읽은 멤버 목록. 없으면 빈 배열") List<MemberResponse> unreadMembers
-    ) {
-        private static MembersResponse from(Members members) {
-            return new MembersResponse(members.readMembers().size(), members.unreadMembers().size(),
-                    members.readMembers().stream().map(MemberResponse::from).toList(),
-                    members.unreadMembers().stream().map(MemberResponse::from).toList());
-        }
-    }
-
-    @Schema(name = "OfficialNoticeMember")
-    public record MemberResponse(
-            @Schema(description = "앱 유저 ID", example = "7") Long userId,
-            @Schema(description = "이름", example = "김솝트", nullable = true) String name,
-            @Schema(description = "프로필 이미지 URL", nullable = true) String profileImage,
-            @Schema(description = "최근 활동 파트", example = "서버", nullable = true) String part
-    ) {
-        private static MemberResponse from(Member member) {
-            return new MemberResponse(member.userId(), member.name(), member.profileImage(), member.part());
-        }
     }
 }

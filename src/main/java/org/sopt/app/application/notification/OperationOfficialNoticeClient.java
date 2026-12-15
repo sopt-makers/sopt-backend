@@ -1,9 +1,9 @@
 package org.sopt.app.application.notification;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.net.URI;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
+import org.sopt.app.application.notification.dto.OperationNoticeResponse;
 import org.sopt.app.common.exception.ClientException;
 import org.sopt.app.common.exception.NotFoundException;
 import org.sopt.app.common.response.ErrorCode;
@@ -32,7 +32,7 @@ class OperationOfficialNoticeClient {
                         }
                         throw new ClientException(ErrorCode.RESPONSE_ERROR);
                     })
-                    .body(NoticeResponse.class);
+                    .body(OperationNoticeResponse.class);
             if (notice == null || !notice.success() || notice.data() == null
                     || !Objects.equals(notice.data().id(), noticeId)) {
                 throw new ClientException(ErrorCode.RESPONSE_ERROR);
@@ -42,14 +42,6 @@ class OperationOfficialNoticeClient {
         } catch (RestClientException e) {
             throw new ClientException(ErrorCode.RESPONSE_ERROR);
         }
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record NoticeResponse(boolean success, NoticeData data) {
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record NoticeData(Long id) {
     }
 
     private URI noticeUri(Long noticeId) {

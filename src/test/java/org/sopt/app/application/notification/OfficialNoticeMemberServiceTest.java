@@ -7,14 +7,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.sopt.app.domain.enums.NotificationCategory.OFFICIAL_NOTICE;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.sopt.app.application.notification.OfficialNoticeMemberService.Member;
+import org.sopt.app.application.notification.dto.OfficialNoticeMemberInfo.Member;
 import org.sopt.app.application.platform.PlatformService;
 import org.sopt.app.application.platform.dto.PlatformUserInfoResponse;
 import org.sopt.app.application.platform.dto.PlatformUserInfoResponse.SoptActivities;
@@ -26,7 +25,6 @@ import org.sopt.app.interfaces.postgres.NotificationRepository.NoticeRecipientSt
 @ExtendWith(MockitoExtension.class)
 class OfficialNoticeMemberServiceTest {
 
-    private static final LocalDateTime TRUSTED_SINCE = LocalDateTime.of(2026, 12, 7, 12, 0);
     private static final long NOTICE_ID = 42L;
     private static final String AUTHORIZATION = "Bearer test-token";
 
@@ -44,22 +42,12 @@ class OfficialNoticeMemberServiceTest {
     @BeforeEach
     void setUp() {
         officialNoticeMemberService = new OfficialNoticeMemberService(
-                notificationRepository, operationOfficialNoticeClient, platformService, TRUSTED_SINCE.toString());
-    }
-
-    @Test
-    void deniesLookupWhenTrustedIngressIsNotConfigured() {
-        var disabledService = new OfficialNoticeMemberService(
-                notificationRepository, operationOfficialNoticeClient, platformService, "");
-
-        assertThatThrownBy(() -> disabledService.getMembers(1L, NOTICE_ID, AUTHORIZATION))
-                .isInstanceOf(NotFoundException.class);
-        verifyNoInteractions(notificationRepository, operationOfficialNoticeClient, platformService);
+                notificationRepository, operationOfficialNoticeClient, platformService);
     }
 
     @Test
     void ordersMembersWithinTheirTabAndKeepsRecipientsWithoutProfile() {
-        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L, TRUSTED_SINCE))
+        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L))
                 .thenReturn(List.of(new Recipient(2L, 0), new Recipient(3L, 0), new Recipient(1L, 0), new Recipient(4L, 2),
                         new Recipient(5L, 1), new Recipient(6L, 0), new Recipient(7L, 0)));
         when(platformService.getPlatformUserInfosResponseSmart(List.of(2L, 3L, 1L, 4L, 5L, 6L, 7L)))
@@ -76,7 +64,7 @@ class OfficialNoticeMemberServiceTest {
 
     @Test
     void rejectsUsersWithNoReceiptBeforeLookingUpProfiles() {
-        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L, TRUSTED_SINCE))
+        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L))
                 .thenReturn(List.of());
 
         assertThatThrownBy(() -> officialNoticeMemberService.getMembers(1L, NOTICE_ID, AUTHORIZATION))
@@ -87,7 +75,7 @@ class OfficialNoticeMemberServiceTest {
 
     @Test
     void rejectsDeletedNoticesEvenWhenReceiptsRemain() {
-        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L, TRUSTED_SINCE))
+        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L))
                 .thenReturn(List.of(new Recipient(1L, 1)));
         doThrow(new NotFoundException(ErrorCode.NOTIFICATION_NOT_FOUND))
                 .when(operationOfficialNoticeClient).requireAccessibleNotice(NOTICE_ID, AUTHORIZATION);

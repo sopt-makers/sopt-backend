@@ -11,8 +11,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.sopt.app.application.notification.OfficialNoticeMemberService;
-import org.sopt.app.application.notification.OfficialNoticeMemberService.Member;
-import org.sopt.app.application.notification.OfficialNoticeMemberService.Members;
+import org.sopt.app.application.notification.dto.OfficialNoticeMemberInfo;
+import org.sopt.app.application.notification.dto.OfficialNoticeMemberInfo.Member;
 import org.sopt.app.common.exception.NotFoundException;
 import org.sopt.app.common.response.CommonControllerAdvice;
 import org.sopt.app.common.response.ErrorCode;
@@ -32,7 +32,7 @@ class OfficialNoticeMemberControllerTest {
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .addFilters(new UnifiedAppResponseFilter(new ObjectMapper()))
                 .build();
-        when(service.getMembers(7L, 42L, "Bearer test-token")).thenReturn(new Members(
+        when(service.getMembers(7L, 42L, "Bearer test-token")).thenReturn(new OfficialNoticeMemberInfo(
                 List.of(new Member(7L, "김솝트", null, "서버")), List.of()));
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(7L, null, List.of()));

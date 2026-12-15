@@ -1,6 +1,5 @@
 package org.sopt.app.interfaces.postgres;
 
-import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -26,17 +25,17 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("""
         SELECT n.userId AS userId, SUM(CASE WHEN n.isRead = true THEN 1L ELSE 0L END) AS readCount
         FROM Notification n
-        WHERE n.noticeId = :noticeId AND n.category = :category AND n.createdAt >= :trustedSince
+        WHERE n.noticeId = :noticeId AND n.category = :category
           AND EXISTS (
               SELECT 1 FROM Notification recipient
               WHERE recipient.noticeId = :noticeId AND recipient.category = :category
-                AND recipient.userId = :requesterId AND recipient.createdAt >= :trustedSince
+                AND recipient.userId = :requesterId
           )
         GROUP BY n.userId
         """)
     List<NoticeRecipientStatus> findNoticeRecipientStatuses(
             @Param("noticeId") Long noticeId, @Param("category") NotificationCategory category,
-            @Param("requesterId") Long requesterId, @Param("trustedSince") LocalDateTime trustedSince
+            @Param("requesterId") Long requesterId
     );
 
     @Query("DELETE FROM Notification n WHERE n.userId = :userId")
