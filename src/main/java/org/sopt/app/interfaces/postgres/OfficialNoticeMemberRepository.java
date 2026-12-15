@@ -1,33 +1,39 @@
 package org.sopt.app.interfaces.postgres;
 
-import java.time.LocalDateTime;
 import java.util.List;
-import org.sopt.app.domain.entity.Notification;
-import org.sopt.app.domain.enums.NotificationCategory;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.Repository;
-import org.springframework.data.repository.query.Param;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
 
-public interface OfficialNoticeMemberRepository extends Repository<Notification, Long> {
+@Repository
+public class OfficialNoticeMemberRepository {
 
-    @Query("""
-        SELECT n.userId AS userId, SUM(CASE WHEN n.isRead = true THEN 1L ELSE 0L END) AS readCount
-        FROM Notification n
-        WHERE n.noticeId = :noticeId AND n.category = :category AND n.createdAt >= :trustedSince
-          AND EXISTS (
-              SELECT 1 FROM Notification recipient
-              WHERE recipient.noticeId = :noticeId AND recipient.category = :category
-                AND recipient.userId = :requesterId AND recipient.createdAt >= :trustedSince
-          )
-        GROUP BY n.userId
-        """)
-    List<NoticeRecipientStatus> findNoticeRecipientStatuses(
-            @Param("noticeId") Long noticeId, @Param("category") NotificationCategory category,
-            @Param("requesterId") Long requesterId, @Param("trustedSince") LocalDateTime trustedSince
-    );
+    private static final String FIND_RECIPIENTS = """
+            SELECT member.user_id, member.is_read
+            FROM %1$s.official_notice_member_statuses member
+            WHERE member.notice_id = ?
+              AND EXISTS (
+                  SELECT 1 FROM %1$s.official_notice_member_statuses requester
+                  WHERE requester.notice_id = member.notice_id AND requester.user_id = ?
+              )
+            """;
 
-    interface NoticeRecipientStatus {
-        Long getUserId();
-        long getReadCount();
+    private final JdbcTemplate jdbcTemplate;
+    private final String findRecipients;
+
+    public OfficialNoticeMemberRepository(
+            JdbcTemplate jdbcTemplate, @Value("${spring.jpa.properties.hibernate.default_schema}") String schema
+    ) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.findRecipients = FIND_RECIPIENTS.formatted("\"" + schema.replace("\"", "\"\"") + "\"");
+    }
+
+    public List<NoticeRecipientStatus> findNoticeRecipientStatuses(Long noticeId, Long requesterId) {
+        return jdbcTemplate.query(findRecipients,
+                (rs, row) -> new NoticeRecipientStatus(rs.getLong("user_id"), rs.getBoolean("is_read")),
+                noticeId, requesterId);
+    }
+
+    public record NoticeRecipientStatus(Long userId, boolean read) {
     }
 }
