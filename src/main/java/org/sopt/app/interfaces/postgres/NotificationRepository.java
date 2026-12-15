@@ -22,6 +22,21 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     Optional<Notification> findByNotificationIdAndUserId(String notificationId, Long userId);
 
+    @Query("""
+        SELECT n.userId AS userId, SUM(CASE WHEN n.isRead = true THEN 1L ELSE 0L END) AS readCount
+        FROM Notification n
+        WHERE n.noticeId = :noticeId AND n.category = :category
+        GROUP BY n.userId
+        """)
+    List<NoticeRecipientStatus> findNoticeRecipientStatuses(
+            @Param("noticeId") Long noticeId, @Param("category") NotificationCategory category
+    );
+
     @Query("DELETE FROM Notification n WHERE n.userId = :userId")
     void deleteByUserIdInQuery(@Param("userId") Long userId);
+
+    interface NoticeRecipientStatus {
+        Long getUserId();
+        long getReadCount();
+    }
 }
