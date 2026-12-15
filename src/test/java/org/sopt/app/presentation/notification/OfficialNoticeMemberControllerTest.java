@@ -32,7 +32,7 @@ class OfficialNoticeMemberControllerTest {
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .addFilters(new UnifiedAppResponseFilter(new ObjectMapper()))
                 .build();
-        when(service.getMembers(7L, 42L, "Bearer test-token")).thenReturn(new OfficialNoticeMemberInfo(
+        when(service.getMembers(7L, 42L)).thenReturn(new OfficialNoticeMemberInfo(
                 List.of(new Member(7L, "김솝트", null, "서버")), List.of()));
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(7L, null, List.of()));
@@ -61,7 +61,7 @@ class OfficialNoticeMemberControllerTest {
                 .setControllerAdvice(new CommonControllerAdvice())
                 .addFilters(new UnifiedAppResponseFilter(new ObjectMapper()))
                 .build();
-        when(service.getMembers(7L, 42L, "Bearer test-token"))
+        when(service.getMembers(7L, 42L))
                 .thenThrow(new NotFoundException(ErrorCode.NOTIFICATION_NOT_FOUND));
         SecurityContextHolder.getContext()
                 .setAuthentication(new UsernamePasswordAuthenticationToken(7L, null, List.of()));

@@ -28,16 +28,14 @@ import org.springframework.stereotype.Service;
 public class OfficialNoticeMemberService {
 
     private final NotificationRepository notificationRepository;
-    private final OperationOfficialNoticeClient operationOfficialNoticeClient;
     private final PlatformService platformService;
 
-    public OfficialNoticeMemberInfo getMembers(Long userId, Long noticeId, String authorization) {
+    public OfficialNoticeMemberInfo getMembers(Long userId, Long noticeId) {
         var recipients = notificationRepository.findNoticeRecipientStatuses(
-                noticeId, OFFICIAL_NOTICE, userId);
+                noticeId, OFFICIAL_NOTICE);
         if (recipients.isEmpty()) {
             throw new NotFoundException(ErrorCode.NOTIFICATION_NOT_FOUND);
         }
-        operationOfficialNoticeClient.requireAccessibleNotice(noticeId, authorization);
 
         var profiles = findProfiles(recipients.stream().map(NoticeRecipientStatus::getUserId).toList());
         List<Member> read = new ArrayList<>();

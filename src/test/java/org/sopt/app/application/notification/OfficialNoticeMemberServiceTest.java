@@ -2,7 +2,6 @@ package org.sopt.app.application.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.sopt.app.domain.enums.NotificationCategory.OFFICIAL_NOTICE;
@@ -26,13 +25,9 @@ import org.sopt.app.interfaces.postgres.NotificationRepository.NoticeRecipientSt
 class OfficialNoticeMemberServiceTest {
 
     private static final long NOTICE_ID = 42L;
-    private static final String AUTHORIZATION = "Bearer test-token";
 
     @Mock
     private NotificationRepository notificationRepository;
-
-    @Mock
-    private OperationOfficialNoticeClient operationOfficialNoticeClient;
 
     @Mock
     private PlatformService platformService;
@@ -42,19 +37,19 @@ class OfficialNoticeMemberServiceTest {
     @BeforeEach
     void setUp() {
         officialNoticeMemberService = new OfficialNoticeMemberService(
-                notificationRepository, operationOfficialNoticeClient, platformService);
+                notificationRepository, platformService);
     }
 
     @Test
     void ordersMembersWithinTheirTabAndKeepsRecipientsWithoutProfile() {
-        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L))
+        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE))
                 .thenReturn(List.of(new Recipient(2L, 0), new Recipient(3L, 0), new Recipient(1L, 0), new Recipient(4L, 2),
                         new Recipient(5L, 1), new Recipient(6L, 0), new Recipient(7L, 0)));
         when(platformService.getPlatformUserInfosResponseSmart(List.of(2L, 3L, 1L, 4L, 5L, 6L, 7L)))
                 .thenReturn(List.of(profile(1, "Zoe"), profile(2, "Amy"), profile(3, "김솝트"),
                         profile(4, "박솝트"), profile(6, "강솝트"), profile(7, "Bob")));
 
-        var members = officialNoticeMemberService.getMembers(1L, NOTICE_ID, AUTHORIZATION);
+        var members = officialNoticeMemberService.getMembers(1L, NOTICE_ID);
 
         assertThat(members.readMembers()).extracting(Member::userId).containsExactly(4L, 5L);
         assertThat(members.unreadMembers()).extracting(Member::userId).containsExactly(1L, 6L, 3L, 2L, 7L);
@@ -63,26 +58,27 @@ class OfficialNoticeMemberServiceTest {
     }
 
     @Test
-    void rejectsUsersWithNoReceiptBeforeLookingUpProfiles() {
-        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L))
+    void rejectsNoticesWithNoNotificationRecordsBeforeLookingUpProfiles() {
+        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE))
                 .thenReturn(List.of());
 
-        assertThatThrownBy(() -> officialNoticeMemberService.getMembers(1L, NOTICE_ID, AUTHORIZATION))
+        assertThatThrownBy(() -> officialNoticeMemberService.getMembers(1L, NOTICE_ID))
                 .isInstanceOf(NotFoundException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.NOTIFICATION_NOT_FOUND);
-        verifyNoInteractions(operationOfficialNoticeClient, platformService);
+        verifyNoInteractions(platformService);
     }
 
     @Test
-    void rejectsDeletedNoticesEvenWhenReceiptsRemain() {
-        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE, 1L))
-                .thenReturn(List.of(new Recipient(1L, 1)));
-        doThrow(new NotFoundException(ErrorCode.NOTIFICATION_NOT_FOUND))
-                .when(operationOfficialNoticeClient).requireAccessibleNotice(NOTICE_ID, AUTHORIZATION);
+    void returnsMembersEvenWhenRequesterHasNoNotificationRecord() {
+        when(notificationRepository.findNoticeRecipientStatuses(NOTICE_ID, OFFICIAL_NOTICE))
+                .thenReturn(List.of(new Recipient(1L, 2), new Recipient(2L, 0)));
+        when(platformService.getPlatformUserInfosResponseSmart(List.of(1L, 2L)))
+                .thenReturn(List.of(profile(1, "김솝트"), profile(2, "박솝트")));
 
-        assertThatThrownBy(() -> officialNoticeMemberService.getMembers(1L, NOTICE_ID, AUTHORIZATION))
-                .isInstanceOf(NotFoundException.class);
-        verifyNoInteractions(platformService);
+        var members = officialNoticeMemberService.getMembers(99L, NOTICE_ID);
+
+        assertThat(members.readMembers()).extracting(Member::userId).containsExactly(1L);
+        assertThat(members.unreadMembers()).extracting(Member::userId).containsExactly(2L);
     }
 
     private record Recipient(Long userId, long readCount) implements NoticeRecipientStatus {
