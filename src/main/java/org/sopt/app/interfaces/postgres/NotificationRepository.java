@@ -1,5 +1,6 @@
 package org.sopt.app.interfaces.postgres;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.sopt.app.domain.entity.Notification;
@@ -11,7 +12,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
-    List<Notification> findAllByUserId(Long userId);
+    List<Notification> findAllByUserIdAndCategoryIn(Long userId, Collection<NotificationCategory> categories);
 
     List<Notification> findAllByUserId(Long userId, Pageable pageable);
 
