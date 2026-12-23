@@ -2,7 +2,9 @@ package org.sopt.app.application.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.sopt.app.domain.enums.NotificationCategory.OFFICIAL_NOTICE;
 
@@ -10,6 +12,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.sopt.app.application.notification.dto.OfficialNoticeMemberInfo.Member;
@@ -79,6 +83,18 @@ class OfficialNoticeMemberServiceTest {
 
         assertThat(members.readMembers()).extracting(Member::userId).containsExactly(1L);
         assertThat(members.unreadMembers()).extracting(Member::userId).containsExactly(2L);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0L, 4L})
+    void countsReadMembersWithoutLoadingMembersOrProfiles(long readCount) {
+        when(notificationRepository.countReadNoticeMembers(NOTICE_ID, OFFICIAL_NOTICE)).thenReturn(readCount);
+
+        assertThat(officialNoticeMemberService.getReadCount(NOTICE_ID)).isEqualTo(readCount);
+
+        verify(notificationRepository).countReadNoticeMembers(NOTICE_ID, OFFICIAL_NOTICE);
+        verifyNoMoreInteractions(notificationRepository);
+        verifyNoInteractions(platformService);
     }
 
     private record Recipient(Long userId, long readCount) implements NoticeRecipientStatus {

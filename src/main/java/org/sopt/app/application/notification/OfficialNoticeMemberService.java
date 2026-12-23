@@ -50,6 +50,10 @@ public class OfficialNoticeMemberService {
         return new OfficialNoticeMemberInfo(List.copyOf(read), List.copyOf(unread));
     }
 
+    public long getReadCount(Long noticeId) {
+        return notificationRepository.countReadNoticeMembers(noticeId, OFFICIAL_NOTICE);
+    }
+
     private Map<Long, PlatformUserInfoResponse> findProfiles(List<Long> userIds) {
         try {
             return platformService.getPlatformUserInfosResponseSmart(userIds).stream()
