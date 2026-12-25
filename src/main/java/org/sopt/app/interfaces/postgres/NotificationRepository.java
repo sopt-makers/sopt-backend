@@ -32,6 +32,15 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             @Param("noticeId") Long noticeId, @Param("category") NotificationCategory category
     );
 
+    @Query("""
+        SELECT COUNT(DISTINCT n.userId)
+        FROM Notification n
+        WHERE n.noticeId = :noticeId AND n.category = :category AND n.isRead = true
+        """)
+    long countReadNoticeMembers(
+            @Param("noticeId") Long noticeId, @Param("category") NotificationCategory category
+    );
+
     @Query("DELETE FROM Notification n WHERE n.userId = :userId")
     void deleteByUserIdInQuery(@Param("userId") Long userId);
 

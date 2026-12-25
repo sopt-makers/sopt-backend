@@ -24,6 +24,12 @@ public class OfficialNoticeMemberResponse {
         }
     }
 
+    @Schema(name = "OfficialNoticeReadCount")
+    public record ReadCountResponse(
+            @Schema(description = "공지를 확인한 멤버 수. 알림 기록이나 확인한 멤버가 없으면 0", example = "4") long readCount
+    ) {
+    }
+
     @Schema(name = "OfficialNoticeMember")
     public record MemberResponse(
             @Schema(description = "앱 유저 ID", example = "7") Long userId,
