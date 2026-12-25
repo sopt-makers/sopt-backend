@@ -1,52 +1,106 @@
 package org.sopt.app.application.soptamp;
 
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.never;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.Optional;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.sopt.app.application.rank.RankCacheService;
+import org.sopt.app.application.soptamp.SoptampEvent.SoptampUserScoreCacheSyncEvent;
 import org.sopt.app.common.event.EventPublisher;
 import org.sopt.app.common.exception.BadRequestException;
-import org.sopt.app.support.IntegrationTestSupport;
+import org.sopt.app.domain.entity.soptamp.SoptampUser;
+import org.sopt.app.interfaces.postgres.AppjamUserRepository;
+import org.sopt.app.interfaces.postgres.SoptampUserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.TransactionTemplate;
 
-@Import({SoptampUserService.class, SoptampEventListener.class, EventPublisher.class})
-class SoptampCacheSyncIntegrationTest extends IntegrationTestSupport {
+@SpringJUnitConfig
+@RecordApplicationEvents
+@TestPropertySource(properties = {"sopt.current.generation=37", "makers.app.soptamp.appjam-mode=false"})
+class SoptampCacheSyncIntegrationTest {
+
+    @Configuration
+    @EnableTransactionManagement
+    @Import({SoptampUserService.class, SoptampEventListener.class, EventPublisher.class})
+    static class Config {
+        @Bean
+        PlatformTransactionManager transactionManager(DataSource dataSource) {
+            return new DataSourceTransactionManager(dataSource);
+        }
+    }
 
     @Autowired
     private SoptampUserService soptampUserService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @MockBean
+    private DataSource dataSource;
+
+    @MockBean
+    private SoptampUserRepository soptampUserRepository;
+
+    @MockBean
+    private AppjamUserRepository appjamUserRepository;
 
     @MockBean
     private RankCacheService rankCacheService;
 
     @BeforeEach
-    void setUp() {
-        ReflectionTestUtils.setField(soptampUserService, "currentGeneration", 37L);
-        ReflectionTestUtils.setField(soptampUserService, "appjamMode", false);
+    void setUp() throws SQLException {
+        when(dataSource.getConnection()).thenReturn(mock(Connection.class));
+        var user = SoptampUser.builder().userId(1L).generation(37L).totalPoints(10L).build();
+        when(soptampUserRepository.findByUserId(1L)).thenReturn(Optional.of(user));
     }
 
     @Test
-    @DisplayName("FAILURE_트랜잭션 롤백 시 AFTER_COMMIT 리스너가 실행되지 않음")
-    void FAILURE_rollback_prevent_cache_sync() {
-        // given
-        final Long nonExistentUserId = -1L;
-        final Integer level = 1;
+    void rollsBackWithoutUpdatingCacheWhenUserIsMissing() {
+        assertThatThrownBy(() -> soptampUserService.addPointByLevel(-1L, 1))
+                .isInstanceOf(BadRequestException.class);
 
-        // when
-        try {
-            // addPointByLevel 내부에서 findByUserId 실패로 BadRequestException 발생 및 트랜잭션 롤백
-            soptampUserService.addPointByLevel(nonExistentUserId, level);
-        } catch (BadRequestException e) {
-        }
+        verifyNoInteractions(rankCacheService);
+    }
 
-        // then
-        // 트랜잭션이 롤백되었으므로 AFTER_COMMIT 리스너가 호출되지 않아야 함
-        verify(rankCacheService, never()).updateScore(anyLong(), anyLong());
+    @Test
+    void skipsCacheSyncWhenTransactionRollsBackAfterPublishing(@Autowired ApplicationEvents events) {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            soptampUserService.addPointByLevel(1L, 1);
+            assertThat(events.stream(SoptampUserScoreCacheSyncEvent.class))
+                    .extracting(SoptampUserScoreCacheSyncEvent::getUserId).containsExactly(1L);
+            status.setRollbackOnly();
+        });
+
+        verifyNoInteractions(rankCacheService);
+    }
+
+    @Test
+    void updatesCacheOnlyAfterCommit() {
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            soptampUserService.addPointByLevel(1L, 1);
+            verifyNoInteractions(rankCacheService);
+        });
+
+        verify(rankCacheService).updateScore(1L, 11L);
     }
 }
